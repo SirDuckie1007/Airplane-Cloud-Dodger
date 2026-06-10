@@ -1,0 +1,136 @@
+import pygame
+import random
+import sys
+
+# Initialize pygame
+pygame.init()
+
+# Screen dimensions
+SCREEN_WIDTH = 800
+SCREEN_HEIGHT = 600
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+pygame.display.set_caption("Airplane Cloud Dodger")
+
+# Colors
+SKY_BLUE = (135, 206, 235)
+WHITE = (255, 255, 255)
+RED = (200, 0, 0)
+DARK_BLUE = (0, 51, 102)
+GRAY = (169, 169, 169)
+
+# Clock to control frame rate
+clock = pygame.time.Clock()
+FPS = 60
+
+# Player (Airplane) Settings
+player_width = 60
+player_height = 40
+player_x = SCREEN_WIDTH // 2 - player_width // 2
+player_y = SCREEN_HEIGHT - 70
+player_speed = 7
+
+# Obstacle (Cloud) Settings
+cloud_width = 80
+cloud_height = 50
+cloud_speed = 5
+clouds = []
+
+# Spawn timer for clouds
+spawn_timer = 0
+spawn_delay = 40  # Lower numbers mean more clouds spawn faster
+
+score = 0
+font = pygame.font.SysFont("arial", 30)
+game_over_font = pygame.font.SysFont("arial", 50)
+
+def draw_airplane(x, y):
+    # Main body of the plane
+    pygame.draw.ellipse(screen, RED, [x, y + 10, player_width, 20])
+    # Wings
+    pygame.draw.ellipse(screen, DARK_BLUE, [x + 20, y, 20, player_height])
+    # Tail fin
+    pygame.draw.polygon(screen, DARK_BLUE, [[x + 5, y + 15], [x, y], [x + 15, y + 15]])
+
+def draw_cloud(x, y):
+    # Simple cloud shape made of overlapping circles
+    pygame.draw.circle(screen, WHITE, (x + 20, y + 25), 20)
+    pygame.draw.circle(screen, WHITE, (x + 40, y + 15), 25)
+    pygame.draw.circle(screen, WHITE, (x + 60, y + 25), 20)
+    pygame.draw.circle(screen, WHITE, (x + 40, y + 35), 20)
+
+def show_score():
+    score_text = font.render(f"Score: {score}", True, DARK_BLUE)
+    screen.blit(score_text, (10, 10))
+
+# Game Loop
+running = True
+game_over = False
+
+while running:
+    screen.fill(SKY_BLUE)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+            pygame.quit()
+            sys.exit()
+        if event.type == pygame.KEYDOWN and game_over:
+            # Restart game if key is pressed after game over
+            game_over = False
+            clouds = []
+            score = 0
+            player_x = SCREEN_WIDTH // 2 - player_width // 2
+
+    if not game_over:
+        # Player Movement Controls
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LEFT] and player_x > 0:
+            player_x -= player_speed
+        if keys[pygame.K_RIGHT] and player_x < SCREEN_WIDTH - player_width:
+            player_x += player_speed
+
+        # Spawn Clouds
+        spawn_timer += 1
+        if spawn_timer >= spawn_delay:
+            cloud_x = random.randint(0, SCREEN_WIDTH - cloud_width)
+            cloud_y = -cloud_height
+            clouds.append([cloud_x, cloud_y])
+            spawn_timer = 0
+
+        # Move and Handle Clouds
+        for cloud in clouds[:]:
+            cloud[1] += cloud_speed  # Move cloud down
+            
+            # Remove cloud if it goes off screen and boost score
+            if cloud[1] > SCREEN_HEIGHT:
+                clouds.remove(cloud)
+                score += 1
+                # Slightly increase speed as score goes up to make it harder
+                if score % 10 == 0:
+                    cloud_speed += 0.5
+
+            # Collision Box Detection
+            player_rect = pygame.Rect(player_x, player_y, player_width, player_height)
+            cloud_rect = pygame.Rect(cloud[0], cloud[1], cloud_width, cloud_height)
+            
+            if player_rect.colliderect(cloud_rect):
+                game_over = True
+
+        # Draw Everything
+        draw_airplane(player_x, player_y)
+        for cloud in clouds:
+            draw_cloud(cloud[0], cloud[1])
+        show_score()
+
+    else:
+        # Game Over Screen
+        game_over_text = game_over_font.render("GAME OVER", True, RED)
+        restart_text = font.render("Press any key to restart", True, DARK_BLUE)
+        final_score_text = font.render(f"Final Score: {score}", True, DARK_BLUE)
+        
+        screen.blit(game_over_text, (SCREEN_WIDTH // 2 - 130, SCREEN_HEIGHT // 3))
+        screen.blit(final_score_text, (SCREEN_WIDTH // 2 - 80, SCREEN_HEIGHT // 3 + 60))
+        screen.blit(restart_text, (SCREEN_WIDTH // 2 - 140, SCREEN_HEIGHT // 3 + 120))
+
+    pygame.display.update()
+    clock.tick(FPS)
